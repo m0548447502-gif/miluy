@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d6b66">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>מילויי מקום</title>
+<style>
+/* Layout: a single working column. The month's pay sits on top, the next shift under it, then the month's shifts by day. A fixed bar at the bottom adds a shift. */
+:root{
+  --bg:#f2f5f7; --surface:#ffffff; --ink:#13202b; --muted:#5a6b78; --line:#dbe2e8;
+  --accent:#0d6b66; --accent-ink:#ffffff; --soft:#dff0ee;
+  --warn:#8f5200; --warn-soft:#fbeed7; --ok:#1d7a3c; --ok-soft:#dff3e5; --danger:#b3261e;
+  --shadow:0 1px 2px rgba(19,32,43,.06),0 6px 20px rgba(19,32,43,.06);
+  --f-display:'Rubik','Heebo',system-ui,sans-serif; --f-body:'Heebo',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e171d; --surface:#16232c; --ink:#e8eef2; --muted:#93a4b0; --line:#263641;
+    --accent:#4cc3b9; --accent-ink:#06211f; --soft:#173a38;
+    --warn:#f0b35a; --warn-soft:#3a2c12; --ok:#6fd08f; --ok-soft:#173826; --danger:#ff8a80;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e171d; --surface:#16232c; --ink:#e8eef2; --muted:#93a4b0; --line:#263641;
+  --accent:#4cc3b9; --accent-ink:#06211f; --soft:#173a38;
+  --warn:#f0b35a; --warn-soft:#3a2c12; --ok:#6fd08f; --ok-soft:#173826; --danger:#ff8a80;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);color-scheme:light}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--f-body); font-size:16px; line-height:1.5;
+  padding-block:8px 110px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
+h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-wrap:balance}
+.icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;width:44px;height:44px;display:grid;place-items:center;font-size:1.2rem}
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:.92rem}
+.month{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.month .label{font-family:var(--f-display);font-weight:500;font-size:1.15rem}
+.card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:18px}
+.pay .cap{color:var(--muted);font-size:.9rem;margin:0}
+.pay .big{font-family:var(--f-display);font-weight:700;font-size:2.8rem;line-height:1.15;margin:2px 0 10px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px;width:0;transition:width .4s}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{min-width:0}
+.stat b{display:block;font-family:var(--f-display);font-weight:500;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.8rem}
+.hours{margin:12px 0 0;color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums}
+.setrate{margin-top:12px;background:var(--warn-soft);color:var(--warn);border:0;border-radius:10px;padding:8px 12px;font-weight:500}
+.next{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:16px;padding:14px 16px}
+.next.soon{outline:2px solid var(--accent)}
+.next .cap{font-size:.8rem;color:var(--muted);margin:0}
+.next .main{font-weight:700;margin:0}
+.next .sub{margin:0;font-size:.9rem;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 14px;font-weight:500;min-height:44px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--danger)}
+.btn.small{min-height:38px;padding:6px 12px;font-size:.9rem}
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.list-head h2{font-size:1rem;margin:0;color:var(--muted);font-weight:500}
+.day{display:flex;flex-direction:column;gap:8px}
+.day-title{font-size:.85rem;color:var(--muted);margin:6px 2px 0;font-weight:500}
+.shift{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:start;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.shift .t{font-weight:700;font-variant-numeric:tabular-nums}
+.shift .m{color:var(--muted);font-size:.88rem;min-width:0;overflow-wrap:anywhere}
+.shift .p{font-family:var(--f-display);font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+.chips{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.chip{font-size:.78rem;border-radius:99px;padding:2px 10px;background:var(--soft);color:var(--ink)}
+.chip.up{background:var(--warn-soft);color:var(--warn)}
+.chip.done{background:var(--soft);color:var(--accent)}
+.chip.paid{background:var(--ok-soft);color:var(--ok)}
+.empty{text-align:center;color:var(--muted);padding:26px 12px}
+.empty b{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:4px}
+.fab-bar{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to top,var(--bg) 70%,transparent);pointer-events:none}
+.fab-bar .btn{pointer-events:auto;display:block;width:100%;max-width:640px;margin:0 auto;font-size:1.05rem;box-shadow:var(--shadow)}
+.overlay{position:fixed;inset:0;background:rgba(8,16,22,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--surface);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet h2{font-family:var(--f-display);margin:0 0 12px;font-size:1.2rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:.85rem;color:var(--muted)}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;width:100%;min-width:0}
+.field textarea{min-height:70px;resize:vertical}
+.check{display:flex;align-items:center;gap:10px;grid-column:1/-1;min-height:44px}
+.check input{width:22px;height:22px}
+.err{color:var(--danger);font-size:.88rem;grid-column:1/-1;min-height:1.2em;margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.actions .grow{flex:1}
+.hint{font-size:.82rem;color:var(--muted);margin:4px 0 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:30;font-size:.92rem;max-width:90%}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app">
+  <div class="top">
+    <h1>מילויי מקום</h1>
+    <button class="icon-btn" id="btn-settings" aria-label="הגדרות">⚙</button>
+  </div>
+  <div class="notice" id="offline" hidden>השמירה לא זמינה בתצוגה הזו, לכן מה שתוסיף יימחק ברענון. פתח את הדף מתוך Claude כדי לשמור.</div>
+  <div class="notice" id="slow" hidden>עדיין לא מצליח להגיע לנתונים השמורים. מה שמוצג עלול להיות לא מעודכן.</div>
+
+  <div class="month">
+    <button class="icon-btn" id="m-prev" aria-label="חודש קודם">›</button>
+    <div class="label" id="m-label"></div>
+    <button class="icon-btn" id="m-next" aria-label="חודש הבא">‹</button>
+  </div>
+
+  <section class="card pay" aria-live="polite">
+    <p class="cap">מגיע לך החודש, על מה שכבר הושלם</p>
+    <p class="big" id="p-earned">₪0</p>
+    <div class="bar" aria-hidden="true"><i id="p-bar"></i></div>
+    <div class="stats">
+      <div class="stat"><b id="p-upcoming">₪0</b><span>צפוי עוד</span></div>
+      <div class="stat"><b id="p-unpaid">₪0</b><span>ממתין לתשלום</span></div>
+      <div class="stat"><b id="p-total">₪0</b><span>סה״כ החודש</span></div>
+    </div>
+    <p class="hours" id="p-hours"></p>
+    <button class="setrate" id="btn-setrate" hidden>הגדר תעריף כדי לחשב שכר</button>
+  </section>
+
+  <section class="next" id="next" hidden></section>
+
+  <div class="list-head">
+    <h2 id="list-title">המילויים החודש</h2>
+    <button class="btn small" id="btn-export" hidden>הוסף את החודש ליומן</button>
+  </div>
+  <div id="list"></div>
+</div>
+
+<div class="fab-bar"><button class="btn primary" id="btn-add">+ הוסף מילוי מקום</button></div>
+
+<div class="overlay" id="ov-shift" hidden>
+  <form class="sheet" id="form-shift" role="dialog" aria-labelledby="shift-title" novalidate>
+    <h2 id="shift-title">מילוי מקום חדש</h2>
+    <div class="grid">
+      <div class="field full"><label for="f-date">תאריך</label><input id="f-date" type="date" required></div>
+      <div class="field"><label for="f-start">משעה</label><input id="f-start" type="time" required></div>
+      <div class="field"><label for="f-end">עד שעה</label><input id="f-end" type="time" required></div>
+      <div class="field"><label for="f-room">חדר או חדרים</label><input id="f-room" type="text" placeholder="למשל 12, 14"></div>
+      <div class="field"><label for="f-cls">כיתה או מקצוע</label><input id="f-cls" type="text"></div>
+      <div class="field"><label for="f-school">מוסד</label><input id="f-school" type="text"></div>
+      <div class="field"><label for="f-repl">במקום מי</label><input id="f-repl" type="text"></div>
+      <div class="field full"><label for="f-rate" id="f-rate-label">תעריף מיוחד למילוי הזה (לא חובה)</label><input id="f-rate" type="number" inputmode="decimal" min="0" step="any" placeholder="ריק = התעריף הרגיל"></div>
+      <div class="field full"><label for="f-notes">הערות</label><textarea id="f-notes"></textarea></div>
+      <label class="check"><input id="f-paid" type="checkbox"> שולם לי על המילוי הזה</label>
+      <p class="err" id="f-err" role="alert"></p>
+    </div>
+    <div class="actions">
+      <button class="btn primary grow" type="submit" id="f-save">שמור</button>
+      <button class="btn" type="button" id="f-cancel">סגור</button>
+    </div>
+    <div class="actions" id="f-extra" hidden>
+      <button class="btn small" type="button" id="f-ics">הוסף ליומן עם תזכורת</button>
+      <button class="btn small danger" type="button" id="f-del">מחק</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="ov-set" hidden>
+  <form class="sheet" id="form-set" role="dialog" aria-labelledby="set-title" novalidate>
+    <h2 id="set-title">הגדרות</h2>
+    <div class="grid">
+      <div class="field"><label for="s-unit">השכר מחושב</label>
+        <select id="s-unit"><option value="hour">לפי שעה (60 דקות)</option><option value="lesson">לפי שיעור</option></select></div>
+      <div class="field"><label for="s-rate" id="s-rate-label">תעריף לשעה (₪)</label><input id="s-rate" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div class="field" id="s-lesson-wrap"><label for="s-lesson">אורך שיעור בדקות</label><input id="s-lesson" type="number" inputmode="numeric" min="1" step="1"></div>
+      <div class="field"><label for="s-remind">תזכורת ביומן</label>
+        <select id="s-remind"><option value="0">בלי תזכורת</option><option value="30">חצי שעה לפני</option><option value="60">שעה לפני</option><option value="120">שעתיים לפני</option><option value="720">12 שעות לפני</option><option value="1440">יום לפני</option></select></div>
+      <p class="hint full" style="grid-column:1/-1">הסכום שמוצג הוא ברוטו לפי התעריף שהזנת. הוא לא כולל ניכויים או תוספות של מקום העבודה.</p>
+      <div class="field full"><label>גיבוי</label>
+        <div class="actions" style="margin:0"><button class="btn small" type="button" id="b-export">שמור גיבוי לקובץ</button><button class="btn small" type="button" id="b-import">שחזר מקובץ</button></div>
+        <p class="hint">הנתונים נשמרים רק בטלפון הזה. כדאי לשמור גיבוי מדי פעם.</p>
+        <input type="file" id="b-file" accept="application/json,.json" hidden>
+      </div>
+      <p class="err" id="s-err" role="alert"></p>
+    </div>
+    <div class="actions">
+      <button class="btn primary grow" type="submit">שמור הגדרות</button>
+      <button class="btn" type="button" id="s-cancel">סגור</button>
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var DEFAULTS = { rate:null, unit:'hour', lessonMin:45, remindMin:60 };
+  var S = { shifts:[], settings:Object.assign({},DEFAULTS), month:ym(new Date()), loaded:false, editId:null, db:null, uid:null, profileRef:null, shiftsRef:null, downloads:null, busy:false };
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function ym(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function toMin(t){ var p=String(t||'').split(':'); return (+p[0])*60+(+p[1]||0); }
+  function startDt(s){ return new Date(s.date+'T'+s.start+':00'); }
+  function endDt(s){ return new Date(s.date+'T'+s.end+':00'); }
+  function minutes(s){ return toMin(s.end)-toMin(s.start); }
+  function units(s){
+    var m=minutes(s); if(m<=0) return 0;
+    return S.settings.unit==='lesson' ? m/(S.settings.lessonMin||45) : m/60;
+  }
+  function rateOf(s){ return (typeof s.rate==='number' && s.rate>=0) ? s.rate : (S.settings.rate||0); }
+  function pay(s){ return rateOf(s)*units(s); }
+  var money = new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',minimumFractionDigits:0,maximumFractionDigits:2});
+  function fm(n){ return money.format(n||0); }
+  function fmtHours(min){
+    var h=Math.floor(min/60), m=Math.round(min%60);
+    return h+':'+pad(m)+' שעות';
+  }
+  var dayFmt = new Intl.DateTimeFormat('he-IL',{weekday:'long',day:'numeric',month:'long'});
+  var monthFmt = new Intl.DateTimeFormat('he-IL',{month:'long',year:'numeric'});
+  function dayLabel(dateStr){ return dayFmt.format(new Date(dateStr+'T12:00:00')); }
+
+  function toast(msg){
+    var t=$('#toast'); t.textContent=msg; t.hidden=false;
+    clearTimeout(toast._t); toast._t=setTimeout(function(){ t.hidden=true; },3500);
+  }
+
+  /* ---------- rendering ---------- */
+  function render(){
+    var now=new Date();
+    $('#m-label').textContent = monthFmt.format(new Date(S.month+'-01T12:00:00'));
+    var all = S.shifts.slice().filter(function(s){ return s.date && s.start && s.end; })
+      .sort(function(a,b){ return (a.date+a.start).localeCompare(b.date+b.start); });
+    var list = all.filter(function(s){ return s.date.slice(0,7)===S.month; });
+
+    var earned=0,upcoming=0,unpaid=0,total=0,doneMin=0,totalMin=0;
+    list.forEach(function(s){
+      var p=pay(s), m=Math.max(0,minutes(s)); total+=p; totalMin+=m;
+      if(endDt(s)<=now){ earned+=p; doneMin+=m; if(!s.paid) unpaid+=p; } else { upcoming+=p; }
+    });
+    $('#p-earned').textContent=fm(earned);
+    $('#p-upcoming').textContent=fm(upcoming);
+    $('#p-unpaid').textContent=fm(unpaid);
+    $('#p-total').textContent=fm(total);
+    $('#p-bar').style.width = total>0 ? Math.min(100,Math.round(earned/total*100))+'%' : '0';
+    $('#p-hours').textContent = list.length
+      ? list.length+' מילויים · '+fmtHours(doneMin)+' הושלמו מתוך '+fmtHours(totalMin)
+      : '';
+    $('#btn-setrate').hidden = !!S.settings.rate;
+
+    renderNext(all, now);
+    renderList(list, now);
+    var hasFuture = list.some(function(s){ return endDt(s)>now; });
+    $('#btn-export').hidden = !(S.downloads && hasFuture);
+  }
+
+  function renderNext(all, now){
+    var el=$('#next');
+    var nx = all.filter(function(s){ return endDt(s)>now; })[0];
+    if(!nx){ el.hidden=true; return; }
+    var st=startDt(nx), en=endDt(nx), when, soon=false;
+    var diff=Math.round((st-now)/60000);
+    if(st<=now){ when='מתקיים עכשיו'; soon=true; }
+    else if(diff<60){ when='בעוד '+diff+' דקות'; soon=true; }
+    else if(st.toDateString()===now.toDateString()){ when='היום, בעוד '+Math.floor(diff/60)+' שעות'; soon=true; }
+    else {
+      var tm=new Date(now); tm.setDate(tm.getDate()+1);
+      when = st.toDateString()===tm.toDateString() ? 'מחר' : dayLabel(nx.date);
+      if(diff<=24*60) soon=true;
+    }
+    el.hidden=false; el.className='next'+(soon?' soon':'');
+    el.textContent='';
+    var box=document.createElement('div'); box.style.minWidth='0';
+    var cap=document.createElement('p'); cap.className='cap'; cap.textContent='הבא בתור';
+    var main=document.createElement('p'); main.className='main'; main.textContent=when+' · '+nx.start+'–'+nx.end;
+    var sub=document.createElement('p'); sub.className='sub';
+    sub.textContent=[nx.room?'חדר '+nx.room:'', nx.cls||'', nx.school||''].filter(Boolean).join(' · ') || 'בלי פרטי חדר';
+    box.appendChild(cap); box.appendChild(main); box.appendChild(sub);
+    el.appendChild(box);
+    var b=document.createElement('button'); b.className='btn small'; b.textContent='פתח';
+    b.addEventListener('click',function(){ openShift(nx); });
+    el.appendChild(b);
+  }
+
+  function renderList(list, now){
+    var box=$('#list'); box.textContent='';
+    $('#list-title').textContent = 'המילויים ב'+monthFmt.format(new Date(S.month+'-01T12:00:00')).split(' ')[0];
+    if(!S.loaded){
+      var l=document.createElement('div'); l.className='empty'; l.textContent='טוען את המילויים שלך…'; box.appendChild(l); return;
+    }
+    if(!list.length){
+      var e=document.createElement('div'); e.className='empty';
+      var b=document.createElement('b'); b.textContent='אין עדיין מילויי מקום בחודש הזה';
+      e.appendChild(b); e.appendChild(document.createTextNode('הוסף את המילוי הראשון, וכאן יופיע כמה מגיע לך.'));
+      box.appendChild(e); return;
+    }
+    var cur=null, group=null;
+    list.forEach(function(s){
+      if(s.date!==cur){
+        cur=s.date; group=document.createElement('div'); group.className='day';
+        var t=document.createElement('div'); t.className='day-title'; t.textContent=dayLabel(s.date);
+        group.appendChild(t); box.appendChild(group);
+      }
+      var done=endDt(s)<=now;
+      var btn=document.createElement('button'); btn.className='shift'; btn.type='button';
+      var left=document.createElement('div'); left.style.minWidth='0';
+      var t1=document.createElement('div'); t1.className='t'; t1.textContent=s.start+'–'+s.end;
+      var m1=document.createElement('div'); m1.className='m';
+      m1.textContent=[s.room?'חדר '+s.room:'', s.cls||'', s.repl?'במקום '+s.repl:''].filter(Boolean).join(' · ');
+      left.appendChild(t1); if(m1.textContent) left.appendChild(m1);
+      var p=document.createElement('div'); p.className='p'; p.textContent=fm(pay(s));
+      var chips=document.createElement('div'); chips.className='chips';
+      function chip(txt,cls){ var c=document.createElement('span'); c.className='chip '+(cls||''); c.textContent=txt; chips.appendChild(c); }
+      if(s.paid) chip('שולם','paid'); else if(done) chip('הושלם, ממתין לתשלום','done'); else chip('עתידי','up');
+      if(s.school) chip(s.school);
+      btn.appendChild(left); btn.appendChild(p); btn.appendChild(chips);
+      btn.addEventListener('click',function(){ openShift(s); });
+      group.appendChild(btn);
+    });
+  }
+
+  /* ---------- sheets ---------- */
+  function unitWord(){ return S.settings.unit==='lesson' ? 'לשיעור' : 'לשעה'; }
+  function openShift(s){
+    S.editId = s ? s.id : null;
+    $('#shift-title').textContent = s ? 'עריכת מילוי מקום' : 'מילוי מקום חדש';
+    $('#f-date').value = s ? s.date : todayStr();
+    $('#f-start').value = s ? s.start : '';
+    $('#f-end').value = s ? s.end : '';
+    $('#f-room').value = s ? (s.room||'') : '';
+    $('#f-cls').value = s ? (s.cls||'') : '';
+    $('#f-school').value = s ? (s.school||'') : '';
+    $('#f-repl').value = s ? (s.repl||'') : '';
+    $('#f-rate').value = (s && typeof s.rate==='number') ? s.rate : '';
+    $('#f-notes').value = s ? (s.notes||'') : '';
+    $('#f-paid').checked = !!(s && s.paid);
+    $('#f-rate-label').textContent = 'תעריף מיוחד '+unitWord()+' למילוי הזה (לא חובה)';
+    $('#f-err').textContent='';
+    $('#f-extra').hidden = !s;
+    $('#f-ics').hidden = !S.downloads;
+    resetDelete();
+    $('#ov-shift').hidden=false;
+    if(!s) setTimeout(function(){ $('#f-start').focus(); },50);
+  }
+  function closeShift(){ $('#ov-shift').hidden=true; S.editId=null; }
+
+  var delArmed=false, delTimer=null;
+  function resetDelete(){ delArmed=false; clearTimeout(delTimer); $('#f-del').textContent='מחק'; }
+
+  function readForm(){
+    var rate=$('#f-rate').value.trim();
+    return {
+      date:$('#f-date').value, start:$('#f-start').value, end:$('#f-end').value,
+      room:$('#f-room').value.trim(), cls:$('#f-cls').value.trim(), school:$('#f-school').value.trim(),
+      repl:$('#f-repl').value.trim(), notes:$('#f-notes').value.trim(),
+      rate: rate===''? null : Math.max(0,parseFloat(rate)||0),
+      paid:$('#f-paid').checked
+    };
+  }
+
+  async function saveShift(ev){
+    ev.preventDefault();
+    if(S.busy) return;
+    var d=readForm(), err=$('#f-err');
+    if(!d.date||!d.start||!d.end){ err.textContent='צריך למלא תאריך, שעת התחלה ושעת סיום.'; return; }
+    if(minutes(d)<=0){ err.textContent='שעת הסיום צריכה להיות אחרי שעת ההתחלה.'; return; }
+    err.textContent='';
+    S.busy=true; $('#f-save').disabled=true;
+    try{
+      var id=S.editId;
+      if(S.shiftsRef){
+        var ref = id ? S.shiftsRef.doc(id) : S.shiftsRef.doc();
+        id = ref.id;
+        var prev = S.shifts.filter(function(x){ return x.id===id; })[0];
+        d.createdAt = prev && prev.createdAt ? prev.createdAt : new Date().toISOString();
+        await ref.set(d);
+      } else {
+        id = id || ('local'+Date.now());
+        d.id=id;
+        var i=S.shifts.findIndex(function(x){ return x.id===id; });
+        if(i>=0) S.shifts[i]=d; else S.shifts.push(d);
+        persist(); render();
+      }
+      S.month = d.date.slice(0,7);
+      closeShift(); render(); toast('נשמר');
+    }catch(e){
+      err.textContent = (e && e.code==='quota_exceeded') ? 'אין מקום לשמור עוד רשומות.' : 'השמירה לא הצליחה. נסה שוב.';
+    }finally{ S.busy=false; $('#f-save').disabled=false; }
+  }
+
+  async function deleteShift(){
+    if(!S.editId) return;
+    if(!delArmed){
+      delArmed=true; $('#f-del').textContent='בטוח? לחץ שוב למחיקה';
+      delTimer=setTimeout(resetDelete,4000); return;
+    }
+    try{
+      if(S.shiftsRef) await S.shiftsRef.doc(S.editId).delete();
+      else { S.shifts=S.shifts.filter(function(x){ return x.id!==S.editId; }); persist(); }
+      closeShift(); render(); toast('נמחק');
+    }catch(e){ $('#f-err').textContent='המחיקה לא הצליחה. נסה שוב.'; }
+  }
+
+  /* ---------- settings ---------- */
+  function syncSetLabels(){
+    var lesson = $('#s-unit').value==='lesson';
+    $('#s-rate-label').textContent = lesson ? 'תעריף לשיעור (₪)' : 'תעריף לשעה (₪)';
+    $('#s-lesson-wrap').hidden = !lesson;
+  }
+  function openSettings(){
+    var st=S.settings;
+    $('#s-unit').value=st.unit||'hour';
+    $('#s-rate').value = st.rate==null ? '' : st.rate;
+    $('#s-lesson').value = st.lessonMin||45;
+    $('#s-remind').value = String(st.remindMin==null?60:st.remindMin);
+    $('#s-err').textContent='';
+    syncSetLabels();
+    $('#ov-set').hidden=false;
+  }
+  async function saveSettings(ev){
+    ev.preventDefault();
+    var rate=parseFloat($('#s-rate').value), lesson=parseInt($('#s-lesson').value,10);
+    if(!(rate>=0)){ $('#s-err').textContent='הזן תעריף, למשל 60.'; return; }
+    var next={ rate:rate, unit:$('#s-unit').value, lessonMin:(lesson>0?lesson:45), remindMin:parseInt($('#s-remind').value,10)||0 };
+    try{
+      if(S.profileRef) await S.profileRef.set(next);
+      S.settings=next; persist(); $('#ov-set').hidden=true; render(); toast('ההגדרות נשמרו');
+    }catch(e){ $('#s-err').textContent='השמירה לא הצליחה. נסה שוב.'; }
+  }
+
+  /* ---------- calendar export (.ics) ---------- */
+  function esc(t){ return String(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
+  function stamp(d){ return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+'Z'; }
+  function loc(date,time){ return date.replace(/-/g,'')+'T'+time.replace(':','')+'00'; }
+  function buildIcs(items){
+    var L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Miluy Makom//HE','CALSCALE:GREGORIAN'];
+    var now=stamp(new Date()), rm=S.settings.remindMin||0;
+    items.forEach(function(s){
+      L.push('BEGIN:VEVENT','UID:'+s.id+'@miluy-makom','DTSTAMP:'+now,
+        'DTSTART:'+loc(s.date,s.start),'DTEND:'+loc(s.date,s.end),
+        'SUMMARY:'+esc('מילוי מקום'+(s.room?' · חדר '+s.room:'')));
+      var loc1=[s.school,s.room?'חדר '+s.room:''].filter(Boolean).join(', ');
+      if(loc1) L.push('LOCATION:'+esc(loc1));
+      var desc=[s.cls?'כיתה/מקצוע: '+s.cls:'', s.repl?'במקום: '+s.repl:'', s.notes||''].filter(Boolean).join('\n');
+      if(desc) L.push('DESCRIPTION:'+esc(desc));
+      if(rm>0) L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc('מילוי מקום בקרוב'),'TRIGGER:-PT'+rm+'M','END:VALARM');
+      L.push('END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.join('\r\n');
+  }
+  async function exportIcs(items, name){
+    if(!S.downloads || !items.length) return;
+    try{
+      await S.downloads.save({ filename:name, data:buildIcs(items) });
+      toast('הקובץ מוכן. פתח אותו כדי להוסיף ליומן');
+    }catch(e){
+      if(e && e.code==='declined') return;
+      toast('אי אפשר לשמור קובץ בתצוגה הזו');
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  $('#btn-add').addEventListener('click',function(){ openShift(null); });
+  $('#btn-settings').addEventListener('click',openSettings);
+  $('#btn-setrate').addEventListener('click',openSettings);
+  $('#f-cancel').addEventListener('click',closeShift);
+  $('#s-cancel').addEventListener('click',function(){ $('#ov-set').hidden=true; });
+  $('#form-shift').addEventListener('submit',saveShift);
+  $('#form-set').addEventListener('submit',saveSettings);
+  $('#s-unit').addEventListener('change',syncSetLabels);
+  $('#f-del').addEventListener('click',deleteShift);
+  $('#f-ics').addEventListener('click',function(){
+    var s=S.shifts.filter(function(x){ return x.id===S.editId; })[0];
+    if(s) exportIcs([s],'miluy-makom-'+s.date+'.ics');
+  });
+  $('#btn-export').addEventListener('click',function(){
+    var now=new Date();
+    var items=S.shifts.filter(function(s){ return s.date&&s.date.slice(0,7)===S.month && endDt(s)>now; });
+    exportIcs(items,'miluy-makom-'+S.month+'.ics');
+  });
+  ['ov-shift','ov-set'].forEach(function(id){
+    $('#'+id).addEventListener('click',function(e){ if(e.target.id===id){ $('#'+id).hidden=true; if(id==='ov-shift') S.editId=null; } });
+  });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ $('#ov-shift').hidden=true; $('#ov-set').hidden=true; } });
+  function shiftMonth(n){
+    var p=S.month.split('-'); var d=new Date(+p[0],+p[1]-1+n,1); S.month=ym(d); render();
+  }
+  $('#m-prev').addEventListener('click',function(){ shiftMonth(-1); });
+  $('#m-next').addEventListener('click',function(){ shiftMonth(1); });
+  setInterval(render,60000);
+
+  /* ---------- storage: this phone only ---------- */
+  var KEY='miluy-makom-v1';
+  function persist(){
+    try{ localStorage.setItem(KEY, JSON.stringify({settings:S.settings,shifts:S.shifts})); }
+    catch(e){ toast('לא הצלחתי לשמור בטלפון'); }
+  }
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw){ var d=JSON.parse(raw); S.settings=Object.assign({},DEFAULTS,d.settings||{}); S.shifts=Array.isArray(d.shifts)?d.shifts:[]; }
+    }catch(e){}
+    S.loaded=true;
+  }
+  S.downloads={ save:function(o){
+    return new Promise(function(res,rej){
+      try{
+        var blob=new Blob([o.data],{type:o.type||'text/calendar'});
+        var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=o.filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+        res({status:'saved'});
+      }catch(e){ rej({code:'unavailable'}); }
+    });
+  }};
+  $('#b-export').addEventListener('click',function(){
+    S.downloads.save({filename:'miluy-makom-backup-'+todayStr()+'.json',type:'application/json',data:JSON.stringify({settings:S.settings,shifts:S.shifts})})
+      .then(function(){ toast('הגיבוי מוכן'); },function(){ toast('אי אפשר לשמור קובץ כרגע'); });
+  });
+  $('#b-import').addEventListener('click',function(){ $('#b-file').click(); });
+  $('#b-file').addEventListener('change',function(ev){
+    var f=ev.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var d=JSON.parse(r.result);
+        if(!d || !Array.isArray(d.shifts)) throw new Error('bad');
+        var byId={}; S.shifts.forEach(function(s){ byId[s.id]=s; });
+        d.shifts.forEach(function(s){ if(s && s.id && s.date && s.start && s.end) byId[s.id]=s; });
+        S.shifts=Object.keys(byId).map(function(k){ return byId[k]; });
+        if(d.settings && typeof d.settings.rate==='number') S.settings=Object.assign({},DEFAULTS,d.settings);
+        persist(); $('#ov-set').hidden=true; render(); toast('הגיבוי שוחזר');
+      }catch(e){ $('#s-err').textContent='הקובץ לא נראה כמו גיבוי של האפליקציה.'; }
+      ev.target.value='';
+    };
+    r.readAsText(f);
+  });
+  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }); }
+  load(); render();
+})();
+</script>
+</body>
+</html>
