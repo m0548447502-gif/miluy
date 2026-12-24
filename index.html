@@ -229,7 +229,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
     <div class="grid" style="margin-top:14px">
       <div class="field"><label for="c-name">שם</label><input id="c-name" type="text"></div>
       <div class="field"><label for="c-email">מייל</label><input id="c-email" type="email" inputmode="email" dir="ltr"></div>
-      <div class="field full"><label for="c-role">מוסד או תפקיד</label><input id="c-role" type="text"></div>
+      <div class="field full"><label for="c-role">המוסד (בחר מהרשימה או הקלד)</label><input id="c-role" type="text" list="m-schools"><datalist id="m-schools"></datalist></div>
       <p class="err" id="c-err" role="alert"></p>
     </div>
     <div class="actions">
@@ -512,27 +512,28 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
 
   /* ---------- payment email ---------- */
   function monthLabel(){ return monthFmt.format(new Date(S.month+'-01T12:00:00')); }
-  function pendingShifts(){
+  function pendingShifts(school){
     var now=new Date();
     return S.shifts.filter(function(s){
-      return s.date && s.start && s.end && s.date.slice(0,7)===S.month && endDt(s)<=now && !s.paid;
+      return s.date && s.start && s.end && s.date.slice(0,7)===S.month && endDt(s)<=now && !s.paid
+        && (!school || (s.school||'').trim()===school.trim());
     }).sort(function(a,b){ return (a.date+a.start).localeCompare(b.date+b.start); });
   }
-  function buildMailBody(name){
-    var sum=0, items=pendingShifts();
+  function buildMailBody(name, school){
+    var sum=0, items=pendingShifts(school);
     var lines=items.map(function(s){
       var p=pay(s); sum+=p;
       return '• '+dayLabel(s.date)+', '+s.start+'–'+s.end+(s.room?', חדר '+s.room:'')+(s.cls?' ('+s.cls+')':'')+' – '+fm(p);
     });
     return 'שלום '+(name||'')+',\n\n'
-      +'לפי הרישום שלי, מגיע לי תשלום על מילויי המקום שביצעתי ב'+monthLabel()+':\n\n'
+      +'לפי הרישום שלי, מגיע לי תשלום על מילויי המקום שביצעתי'+(school?' ב'+school:'')+' ב'+monthLabel()+':\n\n'
       +(lines.length? lines.join('\n') : '(אין מילויים הממתינים לתשלום)')
       +'\n\nסה״כ לתשלום (ברוטו): '+fm(sum)+'\n\nתודה,\n';
   }
   function fillMail(){
     var c=S.contacts[+$('#m-to').value]||{name:''};
-    $('#m-subj').value='בקשה לתשלום מילויי מקום – '+monthLabel();
-    $('#m-body').value=buildMailBody(c.name);
+    $('#m-subj').value='בקשה לתשלום מילויי מקום'+(c.role?' – '+c.role:'')+' – '+monthLabel();
+    $('#m-body').value=buildMailBody(c.name, c.role);
   }
   function openMail(){
     if(!S.contacts.length){ toast('הוסף קודם איש קשר'); openContacts(); return; }
@@ -554,6 +555,13 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
   }
   function renderContacts(){
     var box=$('#c-list'); box.textContent='';
+    var used=S.contacts.map(function(c){ return (c.role||'').trim(); });
+    var missing=schoolsList().filter(function(n){ return used.indexOf(n)<0; });
+    if(missing.length){
+      var h=document.createElement('p'); h.className='hint';
+      h.textContent='מוסדות בלי איש קשר: '+missing.join(', ');
+      box.appendChild(h);
+    }
     if(!S.contacts.length){
       var e=document.createElement('p'); e.className='hint'; e.textContent='עדיין אין אנשי קשר. הוסף מטה.'; box.appendChild(e); return;
     }
@@ -568,7 +576,26 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
       row.appendChild(txt); row.appendChild(del); box.appendChild(row);
     });
   }
-  function openContacts(){ $('#c-err').textContent=''; renderContacts(); $('#ov-contacts').hidden=false; }
+  function schoolsList(){
+    var seen={}, out=[];
+    S.shifts.forEach(function(s){
+      var n=(s.school||'').trim();
+      if(n && !seen[n]){ seen[n]=true; out.push(n); }
+    });
+    return out.sort(function(a,b){ return a.localeCompare(b,'he'); });
+  }
+  function refreshSchools(){
+    var dl=$('#m-schools'); dl.textContent='';
+    schoolsList().forEach(function(n){
+      var o=document.createElement('option'); o.value=n; dl.appendChild(o);
+    });
+  }
+  function openContacts(){
+    $('#c-err').textContent='';
+    refreshSchools();
+    renderContacts();
+    $('#ov-contacts').hidden=false;
+  }
   function addContact(ev){
     ev.preventDefault();
     var email=$('#c-email').value.trim();
