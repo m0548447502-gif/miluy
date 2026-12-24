@@ -127,6 +127,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
     <div class="label" id="m-label"></div>
     <button class="icon-btn" id="m-next" aria-label="חודש הבא">‹</button>
   </div>
+  <button class="btn" id="btn-mail">בקשה לתשלום במייל</button>
 
   <section class="card pay" aria-live="polite">
     <p class="cap">מגיע לך החודש, על מה שכבר הושלם</p>
@@ -204,13 +205,47 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
   </form>
 </div>
 
+<div class="overlay" id="ov-mail" hidden>
+  <form class="sheet" id="form-mail" novalidate>
+    <h2>בקשה לתשלום</h2>
+    <div class="grid">
+      <div class="field full"><label for="m-to">שלח אל</label><select id="m-to"></select></div>
+      <div class="field full"><label for="m-subj">נושא</label><input id="m-subj" type="text"></div>
+      <div class="field full"><label for="m-body">תוכן (אפשר לערוך)</label><textarea id="m-body" style="min-height:220px"></textarea></div>
+      <p class="err" id="m-err" role="alert"></p>
+    </div>
+    <div class="actions">
+      <button class="btn primary grow" type="submit">פתח במייל</button>
+      <button class="btn small" type="button" id="m-manage">ערוך אנשי קשר</button>
+      <button class="btn" type="button" id="m-cancel">סגור</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="ov-contacts" hidden>
+  <form class="sheet" id="form-contact" novalidate>
+    <h2>אנשים לתשלום</h2>
+    <div id="c-list"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="field"><label for="c-name">שם</label><input id="c-name" type="text"></div>
+      <div class="field"><label for="c-email">מייל</label><input id="c-email" type="email" inputmode="email" dir="ltr"></div>
+      <div class="field full"><label for="c-role">מוסד או תפקיד</label><input id="c-role" type="text"></div>
+      <p class="err" id="c-err" role="alert"></p>
+    </div>
+    <div class="actions">
+      <button class="btn primary grow" type="submit">הוסף</button>
+      <button class="btn" type="button" id="c-cancel">סגור</button>
+    </div>
+  </form>
+</div>
+
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 (function(){
   var $ = function(s){ return document.querySelector(s); };
   var DEFAULTS = { rate:null, unit:'hour', lessonMin:45, remindMin:60 };
-  var S = { shifts:[], settings:Object.assign({},DEFAULTS), month:ym(new Date()), loaded:false, editId:null, db:null, uid:null, profileRef:null, shiftsRef:null, downloads:null, busy:false };
+  var S = { shifts:[], contacts:[], settings:Object.assign({},DEFAULTS), month:ym(new Date()), loaded:false, editId:null, db:null, uid:null, profileRef:null, shiftsRef:null, downloads:null, busy:false };
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function ym(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
@@ -475,7 +510,83 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
     }
   }
 
+  /* ---------- payment email ---------- */
+  function monthLabel(){ return monthFmt.format(new Date(S.month+'-01T12:00:00')); }
+  function pendingShifts(){
+    var now=new Date();
+    return S.shifts.filter(function(s){
+      return s.date && s.start && s.end && s.date.slice(0,7)===S.month && endDt(s)<=now && !s.paid;
+    }).sort(function(a,b){ return (a.date+a.start).localeCompare(b.date+b.start); });
+  }
+  function buildMailBody(name){
+    var sum=0, items=pendingShifts();
+    var lines=items.map(function(s){
+      var p=pay(s); sum+=p;
+      return '• '+dayLabel(s.date)+', '+s.start+'–'+s.end+(s.room?', חדר '+s.room:'')+(s.cls?' ('+s.cls+')':'')+' – '+fm(p);
+    });
+    return 'שלום '+(name||'')+',\n\n'
+      +'לפי הרישום שלי, מגיע לי תשלום על מילויי המקום שביצעתי ב'+monthLabel()+':\n\n'
+      +(lines.length? lines.join('\n') : '(אין מילויים הממתינים לתשלום)')
+      +'\n\nסה״כ לתשלום (ברוטו): '+fm(sum)+'\n\nתודה,\n';
+  }
+  function fillMail(){
+    var c=S.contacts[+$('#m-to').value]||{name:''};
+    $('#m-subj').value='בקשה לתשלום מילויי מקום – '+monthLabel();
+    $('#m-body').value=buildMailBody(c.name);
+  }
+  function openMail(){
+    if(!S.contacts.length){ toast('הוסף קודם איש קשר'); openContacts(); return; }
+    var sel=$('#m-to'); sel.textContent='';
+    S.contacts.forEach(function(c,i){
+      var o=document.createElement('option'); o.value=i; o.textContent=c.name+' ('+c.email+')'; sel.appendChild(o);
+    });
+    $('#m-err').textContent='';
+    fillMail();
+    $('#ov-mail').hidden=false;
+  }
+  function sendMail(ev){
+    ev.preventDefault();
+    var c=S.contacts[+$('#m-to').value];
+    if(!c){ $('#m-err').textContent='בחר איש קשר.'; return; }
+    window.location.href='mailto:'+c.email
+      +'?subject='+encodeURIComponent($('#m-subj').value)
+      +'&body='+encodeURIComponent($('#m-body').value);
+  }
+  function renderContacts(){
+    var box=$('#c-list'); box.textContent='';
+    if(!S.contacts.length){
+      var e=document.createElement('p'); e.className='hint'; e.textContent='עדיין אין אנשי קשר. הוסף מטה.'; box.appendChild(e); return;
+    }
+    S.contacts.forEach(function(c,i){
+      var row=document.createElement('div'); row.className='shift'; row.style.gridTemplateColumns='1fr auto';
+      var txt=document.createElement('div'); txt.style.minWidth='0';
+      var n=document.createElement('div'); n.className='t'; n.textContent=c.name||c.email;
+      var m=document.createElement('div'); m.className='m'; m.textContent=[c.email,c.role].filter(Boolean).join(' · ');
+      txt.appendChild(n); txt.appendChild(m);
+      var del=document.createElement('button'); del.className='btn small danger'; del.type='button'; del.textContent='הסר';
+      del.addEventListener('click',function(){ S.contacts.splice(i,1); persist(); renderContacts(); });
+      row.appendChild(txt); row.appendChild(del); box.appendChild(row);
+    });
+  }
+  function openContacts(){ $('#c-err').textContent=''; renderContacts(); $('#ov-contacts').hidden=false; }
+  function addContact(ev){
+    ev.preventDefault();
+    var email=$('#c-email').value.trim();
+    if(!email || email.indexOf('@')<1){ $('#c-err').textContent='הזן כתובת מייל תקינה.'; return; }
+    S.contacts.push({ name:$('#c-name').value.trim(), email:email, role:$('#c-role').value.trim() });
+    persist();
+    $('#c-name').value=''; $('#c-email').value=''; $('#c-role').value='';
+    $('#c-err').textContent=''; renderContacts();
+  }
+
   /* ---------- wiring ---------- */
+  $('#btn-mail').addEventListener('click',openMail);
+  $('#m-to').addEventListener('change',fillMail);
+  $('#form-mail').addEventListener('submit',sendMail);
+  $('#m-cancel').addEventListener('click',function(){ $('#ov-mail').hidden=true; });
+  $('#m-manage').addEventListener('click',function(){ $('#ov-mail').hidden=true; openContacts(); });
+  $('#form-contact').addEventListener('submit',addContact);
+  $('#c-cancel').addEventListener('click',function(){ $('#ov-contacts').hidden=true; });
   $('#btn-add').addEventListener('click',function(){ openShift(null); });
   $('#btn-settings').addEventListener('click',openSettings);
   $('#btn-setrate').addEventListener('click',openSettings);
@@ -494,7 +605,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
     var items=S.shifts.filter(function(s){ return s.date&&s.date.slice(0,7)===S.month && endDt(s)>now; });
     exportIcs(items,'miluy-makom-'+S.month+'.ics');
   });
-  ['ov-shift','ov-set'].forEach(function(id){
+  ['ov-shift','ov-set','ov-mail','ov-contacts'].forEach(function(id){
     $('#'+id).addEventListener('click',function(e){ if(e.target.id===id){ $('#'+id).hidden=true; if(id==='ov-shift') S.editId=null; } });
   });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ $('#ov-shift').hidden=true; $('#ov-set').hidden=true; } });
@@ -508,13 +619,13 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.5rem;margin:0;text-w
   /* ---------- storage: this phone only ---------- */
   var KEY='miluy-makom-v1';
   function persist(){
-    try{ localStorage.setItem(KEY, JSON.stringify({settings:S.settings,shifts:S.shifts})); }
+    try{ localStorage.setItem(KEY, JSON.stringify({settings:S.settings,shifts:S.shifts,contacts:S.contacts})); }
     catch(e){ toast('לא הצלחתי לשמור בטלפון'); }
   }
   function load(){
     try{
       var raw=localStorage.getItem(KEY);
-      if(raw){ var d=JSON.parse(raw); S.settings=Object.assign({},DEFAULTS,d.settings||{}); S.shifts=Array.isArray(d.shifts)?d.shifts:[]; }
+      if(raw){ var d=JSON.parse(raw); S.settings=Object.assign({},DEFAULTS,d.settings||{}); S.shifts=Array.isArray(d.shifts)?d.shifts:[]; S.contacts=Array.isArray(d.contacts)?d.contacts:[]; }
     }catch(e){}
     S.loaded=true;
   }
